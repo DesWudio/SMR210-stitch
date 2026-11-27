@@ -1,0 +1,15 @@
+# Local dependency bundle (rebuild with: python3 -m pip install --target .deps -r requirements.txt)
+.deps/
+.venv/
+.venv*/
+__pycache__/
+*.py[cod]
+
+# User data and generated output
+Input/*
+!Input/.gitkeep
+output/*
+!output/.gitkeep
+
+# OS clutter
+.DS_Store
