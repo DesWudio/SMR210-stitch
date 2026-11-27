@@ -1,47 +1,54 @@
-# Gear 360 双鱼眼 → 等距圆柱（Equirectangular）转换器
+# Gear 360 Dual-Fisheye → Equirectangular Converter
 
-面向三星 **SM-R210（Gear 360 2017）** 的 Python 转换工具。它把直接从存储卡拷贝出来的
-`5792×2896` 双鱼眼照片，转换成可被 VR 播放器、Google 街景、YouTube 360 等识别的
-`5760×2880` 等距圆柱全景图。
+[English](README.md) | 中文
 
-## 安装
+A Python tool for the Samsung **SM-R210 (Gear 360, 2017)**. It converts the
+`5792×2896` dual-fisheye photos copied straight from the memory card into
+`5760×2880` equirectangular panoramas that VR players, Google Street View and
+YouTube 360 can recognize.
+
+## Installation
 
 ```bash
 python3 -m pip install --target .deps -r requirements.txt
 ```
 
-依赖装在 `.deps/`（已加入 `.gitignore`，不入库）；`run.sh` / `run_gui.sh` 会自动把它
-加入 `PYTHONPATH`。也可以自己创建虚拟环境后直接运行 `stitch.py` / `gui.py`。
+Dependencies are installed into `.deps/` (ignored by Git, not committed);
+`run.sh` and `run_gui.sh` add it to `PYTHONPATH` automatically. You can also
+create a virtual environment and run `stitch.py` / `gui.py` directly.
 
-## 图形界面（推荐）
+## Graphical interface (recommended)
 
 ```bash
 ./run_gui.sh
 ```
 
-界面按常见转换软件的布局设计：左侧添加单张图片或整个文件夹，指定输出目录，
-选择尺寸预设（原生 / 4K / 2K / 1K，也可手动填宽高）和 JPEG 质量，然后点击
-「开始转换」。转换在后台线程执行，进度条实时更新，日志区显示每张图的结果；
-过程中可随时「取消」。输出文件命名为 `<原名>_eq.JPG`，默认保留 EXIF 并写入
-全景标记。
+The interface follows a conventional converter layout: add single images or a
+whole folder in the input list, choose an output directory, pick a size preset
+(Native / 4K / 2K / 1K or enter custom dimensions) and JPEG quality, then click
+**Start**. Conversion runs in a background thread with a live progress bar and
+log, and can be cancelled at any time. Output files are named
+`<original>_eq.JPG`, with source EXIF preserved and GPano tags written.
 
-GUI 依赖 tkinter（`run_gui.sh` 使用系统 `python3`，需自带 tkinter）；命令行工具不依赖
-tkinter，两种方式共用 `.deps/` 里的同一份依赖。
+The GUI requires tkinter (`run_gui.sh` uses the system `python3`, which must
+include tkinter); the command-line tool does not. Both share the same
+dependencies in `.deps/`. Use the language menu in the top-right corner of the
+window to switch between English and Chinese.
 
-## 命令行
+## Command line
 
 ```bash
-# 单张图片
+# Single image
 ./run.sh Input/photo.JPG -o output/photo_eq.JPG
 
-# 批量转换整个目录（默认输出到每张图片旁边的 *_eq.JPG）
+# Convert a whole directory (default: write *_eq.JPG next to each input)
 ./run.sh Input/ --outdir output
 
-# 指定输出尺寸和接缝宽度
+# Custom output size and blend width
 ./run.sh Input/photo.JPG -o output/pano.jpg --width 4096 --height 2048 --blend 8
 ```
 
-也可以自己创建虚拟环境：
+Or create a virtual environment yourself:
 
 ```bash
 python3 -m venv .venv-new
@@ -49,89 +56,96 @@ python3 -m venv .venv-new
 .venv-new/bin/python stitch.py Input/photo.JPG -o output/pano.jpg
 ```
 
-> 说明：依赖统一放在 `.deps/`，`run.sh` / `run_gui.sh` 会自动将其加入 `PYTHONPATH`。
+> Dependencies live in `.deps/`; `run.sh` / `run_gui.sh` add it to `PYTHONPATH`.
 
-### 常用选项
+### Common options
 
-| 选项 | 说明 |
+| Option | Description |
 |---|---|
-| `-o FILE` | 单张输入时指定输出文件 |
-| `--outdir DIR` | 批量输出目录 |
-| `--width / --height` | 输出尺寸（默认 `5760×2880`，随输入尺寸等比缩放） |
-| `--blend DEG` | 重叠区软接缝宽度，默认 `8°`；`0` 为硬接缝 |
-| `--theta-max DEG` | 鱼眼圆最大入射角，默认 `98.2°` |
-| `--quality N` | JPEG 质量，默认 95 |
-| `--tile-rows N` | 分块行数，内存紧张时调小 |
-| `--no-exif / --no-xmp` | 不复制 EXIF / 不写入 GPano XMP 全景标记 |
-| `-q` | 静默模式 |
+| `-o FILE` | Output file for a single input |
+| `--outdir DIR` | Output directory for batch mode |
+| `--width / --height` | Output size (default `5760×2880`, scaled with the input) |
+| `--blend DEG` | Soft seam width in the overlap, default `8°`; `0` for a hard seam |
+| `--theta-max DEG` | Maximum fisheye incidence angle, default `98.2°` |
+| `--quality N` | JPEG quality, default 95 |
+| `--tile-rows N` | Rows per processing tile; lower it to reduce memory use |
+| `--no-exif / --no-xmp` | Skip copying EXIF / writing GPano XMP tags |
+| `-q` | Quiet mode |
 
-## 几何模型与 SM-R210 参数
+## Geometry and SM-R210 parameters
 
-转换采用**反向映射**：对输出全景图的每个像素求球面方向，再分别投影到两个鱼眼镜头，
-最后在重叠区域做加权融合。这样不会出现空洞，且能保证亚像素几何精度。
+Conversion uses **inverse mapping**: for each output pixel we compute the
+spherical direction, project it into both fisheye lenses, and blend the overlap.
+This avoids holes and keeps sub-pixel geometric accuracy.
 
-| 参数 | 数值（原生 5792×2896） |
+| Parameter | Value (native 5792×2896) |
 |---|---|
-| 投影模型 | 等距鱼眼（equidistant / theta），`r = f·θ` |
-| 左镜头中心 | `(1447.56, 1449.11)` |
-| 右镜头中心 | `(4343.25, 1449.30)` |
-| 鱼眼焦距 | `f = 851.08 / 850.67 px/rad` |
-| 单镜头视场角 | 约 `196°`（`θ_max = 98.2°`） |
-| 两镜头旋转 |  fitted 3×3 旋转矩阵（近似绕 X/Y 轴各 90°） |
-| 默认输出 | `5760×2880`（与相机 App 生成结果一致） |
+| Projection | Equidistant fisheye (theta), `r = f·θ` |
+| Left lens center | `(1447.56, 1449.11)` |
+| Right lens center | `(4343.25, 1449.30)` |
+| Focal length | `f = 851.08 / 850.67 px/rad` |
+| Lens field of view | about `196°` (`θ_max = 98.2°`) |
+| Lens rotations | fitted 3×3 matrices (roughly 90° about X/Y) |
+| Default output | `5760×2880` (same as the camera app) |
 
-这些参数不是查表猜的，而是用 **8 组原始图 + 相机自带 App 生成的 `_eq.JPG`**
-作为真值，通过 SIFT 特征匹配 + 鲁棒最小二乘拟合得到的：
+These parameters were not looked up — they were fitted against **8 pairs of raw
+images plus the camera app's own `_eq.JPG` outputs** using SIFT correspondences
+and robust least squares:
 
-- 共 5654 个有效匹配点（剔除 6% 离群点后 5318 个）；
-- 中位角度残差 **0.05°**，p90 为 **0.16°**；
-- 还额外拟合了两个圆心和鱼眼焦距，以消除装配误差。
+- 5654 valid matches (5318 after rejecting 6% outliers);
+- median angular residual **0.05°**, p90 **0.16°**;
+- both lens centers and focal lengths were fitted to remove assembly error.
 
-重叠区接缝宽度也做了实测扫描：`8°` 软接缝与相机自身拼接结果最接近；`0°`（硬接缝）
-也能工作但边缘略有跳变。编码器使用双线性重采样，输出 JPEG 时复制原图 EXIF
-（相机型号、曝光、时间等）并写入 Google GPano XMP 标记。
+The overlap seam width was also scanned: an `8°` soft seam best matches the
+camera's own output; `0°` (hard seam) works but leaves slight jumps at the edge.
+Resampling is bilinear, and JPEG output copies the source EXIF (camera model,
+exposure, time, etc.) and writes Google GPano XMP tags.
 
-## 验证
+## Validation
 
 ```bash
-# 与参考图逐张比较（需自行把参考图放到 Input/eq/）
+# Compare against reference images (place them in Input/eq/)
 PYTHONPATH=.deps python3 validate.py
 
-# GUI 启动自检（不进入主循环）
+# GUI startup self-test (does not enter the main loop)
 ./run_gui.sh --self-test
 ```
 
-开发阶段用最初 8 张样图测得的结果：
+Results measured on the original 8 samples during development:
 
-| 指标 | 范围 |
+| Metric | Range |
 |---|---|
-| MAE（0–255） | 1.26 – 2.88，平均 **1.92** |
+| MAE (0–255) | 1.26 – 2.88, average **1.92** |
 | RMSE | 2.66 – 5.96 |
 | PSNR | **32.6 – 39.6 dB** |
 
-差异主要来自 JPEG 再压缩与重采样，几何误差可以忽略。
+The remaining difference is mostly JPEG recompression and resampling; geometric
+error is negligible.
 
-## 项目结构
+## Project structure
 
 ```
-gui.py                     GUI 入口
-run_gui.sh                 GUI 启动脚本（带本地依赖）
-stitch.py                  命令行入口
-run.sh                     命令行启动脚本（带本地依赖）
-validate.py                与参考图对比的质量验证脚本
+gui.py                     GUI entry point
+run_gui.sh                 GUI launcher (with local dependencies)
+stitch.py                  CLI entry point
+run.sh                     CLI launcher (with local dependencies)
+validate.py                quality check against camera-generated references
 gear360_stitch/
-  calibration.py           SM-R210 标定参数与缩放
-  projection.py            反向映射、分块重采样、重叠区融合
-  metadata.py              EXIF 复制与 GPano XMP 写入
-  cli.py                   参数解析与批量处理
-  gui.py                   桌面界面、后台线程与进度/取消
-Input/                     输入目录（当前为空，自行放入原始图）
-Input/eq/                  可选的参考图目录，供 validate.py 使用
+  calibration.py           SM-R210 calibration and scaling
+  projection.py            inverse mapping, tiled resampling, overlap blending
+  metadata.py              EXIF copy and GPano XMP writing
+  cli.py                   argument parsing and batch processing
+  gui.py                   desktop UI, worker thread, progress/cancel
+Input/                     input directory (empty; add your own images)
+Input/eq/                  optional reference directory for validate.py
 ```
 
-## 注意事项
+## Notes
 
-- 本工具针对 **SM-R210 / 5792×2896** 校准。若输入是缩放过的图片，会按宽度自动等比缩放参数；
-  若是其它机型（如 SM-C200 / 7776×3888），需要重新标定，不能直接套用。
-- 输出采用与相机一致的朝向；如需旋转 panorama，请用 `--preset` 之外的常规图像旋转工具处理。
-- 分块处理使峰值内存保持在百 MB 量级，`--tile-rows 128` 可进一步降低。
+- Calibrated for **SM-R210 / 5792×2896**. Scaled inputs are handled by scaling
+  the parameters by width; other models (e.g. SM-C200 / 7776×3888) need a new
+  calibration and cannot reuse these parameters.
+- Output orientation matches the camera. To rotate the panorama, use a regular
+  image rotation tool.
+- Tiled processing keeps peak memory in the hundreds of MB; use
+  `--tile-rows 128` to lower it further.
