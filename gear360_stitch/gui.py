@@ -6,7 +6,6 @@ TRANSLATIONS so switching languages refreshes every widget in place.
 
 from __future__ import annotations
 
-import locale
 import queue
 import threading
 import tkinter as tk
@@ -157,11 +156,14 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
 
 
 def _default_language() -> str:
-    # Chinese by default; non-Chinese systems get English.
-    try:
-        return "en" if (locale.getdefaultlocale()[0] or "").lower().startswith("en") else "zh"
-    except Exception:
-        return "zh"
+    # Chinese by default; English when the OS locale clearly starts with "en".
+    import os
+
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        value = os.environ.get(var, "")
+        if value:
+            return "en" if value.lower().startswith("en") else "zh"
+    return "zh"
 
 
 class StitchGUI:
