@@ -28,7 +28,9 @@ whole folder in the input list, choose an output directory, pick a size preset
 (Native / 4K / 2K / 1K or enter custom dimensions) and JPEG quality, then click
 **Start**. Conversion runs in a background thread with a live progress bar and
 log, and can be cancelled at any time. Output files are named
-`<original>_eq.JPG`, with source EXIF preserved and GPano tags written.
+`<original>_eq.JPG`, with the source EXIF preserved (including the original
+capture date/time, also written to XMP `photoshop:DateCreated` and the file's
+modification timestamp) and GPano tags written.
 
 The GUI requires tkinter (`run_gui.sh` uses the system `python3`, which must
 include tkinter); the command-line tool does not. Both share the same
@@ -90,8 +92,8 @@ direction (and initial viewing direction) changes.
 In the window, click the subject in the left preview to make it the new centre,
 or enter **Yaw / Pitch / Roll** numerically (Yaw = horizontal centre offset,
 Pitch = vertical centre offset, Roll = horizon level). The right preview updates
-live; **Save result…** writes the full-resolution panorama with EXIF and GPano
-tags preserved. The same button is also available in the converter's main
+live; **Save result…** writes the full-resolution panorama with the original
+EXIF (including capture time) and GPano tags preserved. The same button is also available in the converter's main
 window (**Re-center panorama…**).
 
 Command line:

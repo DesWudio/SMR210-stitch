@@ -10,7 +10,7 @@ from pathlib import Path
 import cv2
 
 from .calibration import MODEL_PRESETS, preset_for
-from .metadata import build_exif, save_panorama
+from .metadata import build_exif, capture_datetime, save_panorama
 from .projection import convert
 
 IMAGE_EXTENSIONS = ("*.JPG", "*.jpg", "*.JPEG", "*.jpeg", "*.PNG", "*.png")
@@ -127,12 +127,15 @@ def process(
         tile_rows=tile_rows,
     )
     exif = build_exif(input_path, panorama.shape[1], panorama.shape[0]) if copy_exif else None
+    date_created, mtime = capture_datetime(input_path) if copy_exif else (None, None)
     save_panorama(
         panorama,
         output_path,
         quality=quality,
         exif=exif,
         xmp=write_xmp,
+        date_created=date_created,
+        mtime=mtime,
     )
 
 

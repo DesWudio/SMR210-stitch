@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
+import os
 
 import numpy as np
 import cv2
@@ -19,6 +21,8 @@ GPANO_XMP = """<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
   <rdf:Description rdf:about=""
    xmlns:GPano="http://ns.google.com/photos/1.0/panorama/"
+   xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
+   xmlns:xmp="http://ns.adobe.com/xap/1.0/"
    GPano:UsePanoramaViewer="True"
    GPano:ProjectionType="equirectangular"
    GPano:PoseHeadingDegrees="0.0"
@@ -33,7 +37,7 @@ GPANO_XMP = """<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
    GPano:InitialViewHeadingDegrees="0.0"
    GPano:InitialViewPitchDegrees="0.0"
    GPano:InitialViewRollDegrees="0.0"
-   GPano:InitialHorizontalFOVDegrees="90.0"/>
+   GPano:InitialHorizontalFOVDegrees="90.0"{date_attrs}/>
  </rdf:RDF>
 </x:xmpmeta>
 <?xpacket end="w"?>"""
@@ -62,8 +66,49 @@ def build_exif(source: str | Path | None, width: int, height: int) -> bytes | No
         return None
 
 
-def build_xmp(width: int, height: int) -> bytes:
-    return GPANO_XMP.format(width=width, height=height).encode("utf-8")
+def capture_datetime(source: str | Path | None) -> tuple[str | None, float | None]:
+    """Extract the capture timestamp from EXIF.
+
+    Returns ``(iso_datetime, epoch_seconds)`` from ``DateTimeOriginal``,
+    falling back to ``DateTimeDigitized`` and ``DateTime``. The timestamp is
+    interpreted as local time, matching the EXIF convention.
+    """
+    if piexif is None or source is None:
+        return None, None
+    try:
+        exif = piexif.load(str(source))
+    except Exception:
+        return None, None
+
+    raw = None
+    for ifd, tag in (
+        ("Exif", piexif.ExifIFD.DateTimeOriginal),
+        ("Exif", piexif.ExifIFD.DateTimeDigitized),
+        ("0th", piexif.ImageIFD.DateTime),
+    ):
+        value = exif.get(ifd, {}).get(tag)
+        if value:
+            raw = value.decode("ascii", errors="ignore").strip("\x00 ").strip()
+            break
+    if not raw:
+        return None, None
+    try:
+        dt = datetime.strptime(raw, "%Y:%m:%d %H:%M:%S")
+    except ValueError:
+        return None, None
+    return dt.strftime("%Y-%m-%dT%H:%M:%S"), dt.timestamp()
+
+
+def build_xmp(width: int, height: int, date_created: str | None = None) -> bytes:
+    date_attrs = ""
+    if date_created:
+        date_attrs = (
+            f'\n   photoshop:DateCreated="{date_created}"'
+            f'\n   xmp:CreateDate="{date_created}"'
+        )
+    return GPANO_XMP.format(
+        width=width, height=height, date_attrs=date_attrs
+    ).encode("utf-8")
 
 
 def save_panorama(
@@ -73,6 +118,8 @@ def save_panorama(
     quality: int = 95,
     exif: bytes | None = None,
     xmp: bool = True,
+    date_created: str | None = None,
+    mtime: float | None = None,
 ) -> None:
     """Save a BGR image as JPEG with optional EXIF and GPano XMP metadata."""
     path = Path(path)
@@ -83,5 +130,7 @@ def save_panorama(
     if exif:
         kwargs["exif"] = exif
     if xmp:
-        kwargs["xmp"] = build_xmp(image.shape[1], image.shape[0])
+        kwargs["xmp"] = build_xmp(image.shape[1], image.shape[0], date_created)
     pil.save(path, **kwargs)
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))

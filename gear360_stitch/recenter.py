@@ -24,7 +24,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from .metadata import build_exif, save_panorama
+from .metadata import build_exif, capture_datetime, save_panorama
 from .projection import ConversionCancelled
 
 
@@ -176,4 +176,13 @@ def process_file(
         cancel_event=cancel_event,
     )
     exif = build_exif(src, result.shape[1], result.shape[0]) if copy_exif else None
-    save_panorama(result, dst, quality=quality, exif=exif, xmp=write_xmp)
+    date_created, mtime = capture_datetime(src) if copy_exif else (None, None)
+    save_panorama(
+        result,
+        dst,
+        quality=quality,
+        exif=exif,
+        xmp=write_xmp,
+        date_created=date_created,
+        mtime=mtime,
+    )

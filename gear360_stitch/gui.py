@@ -15,7 +15,7 @@ from tkinter import filedialog, messagebox, ttk
 import cv2
 
 from .calibration import MODEL_PRESETS, preset_for
-from .metadata import build_exif, save_panorama
+from .metadata import build_exif, capture_datetime, save_panorama
 from .projection import ConversionCancelled, convert
 from .recenter_gui import RecenterApp
 
@@ -511,6 +511,7 @@ class StitchGUI:
                     cancel_event=self.cancel_event,
                 )
                 exif = build_exif(src, params["width"], params["height"]) if params["keep_exif"] else None
+                date_created, mtime = capture_datetime(src) if params["keep_exif"] else (None, None)
                 dest = outdir / f"{src.stem}_eq.JPG"
                 save_panorama(
                     panorama,
@@ -518,6 +519,8 @@ class StitchGUI:
                     quality=params["quality"],
                     exif=exif,
                     xmp=params["keep_exif"],
+                    date_created=date_created,
+                    mtime=mtime,
                 )
                 succeeded += 1
                 self._emit("log", self.t("log_done_file", dest=dest))
