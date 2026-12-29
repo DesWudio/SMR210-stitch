@@ -17,6 +17,7 @@ import cv2
 from .calibration import MODEL_PRESETS, preset_for
 from .metadata import build_exif, save_panorama
 from .projection import ConversionCancelled, convert
+from .recenter_gui import RecenterApp
 
 SIZE_PRESETS = {
     "native": (5760, 2880),
@@ -32,6 +33,7 @@ IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 TRANSLATIONS: dict[str, dict[str, str]] = {
     "zh": {
         "title": "Gear 360 双鱼眼转全景图",
+        "recenter_tool": "调整全景中心…",
         "language": "语言",
         "lang_zh": "中文",
         "lang_en": "English",
@@ -93,6 +95,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
     },
     "en": {
         "title": "Gear 360 Dual-Fisheye to Panorama",
+        "recenter_tool": "Re-center panorama…",
         "language": "Language",
         "lang_zh": "中文",
         "lang_en": "English",
@@ -230,6 +233,10 @@ class StitchGUI:
         ttk.Label(bar, text="Gear 360 · SM-R210", font=("", 11, "bold")).grid(
             row=0, column=0, sticky="w"
         )
+        self._bind_text(
+            ttk.Button(bar, text=self.t("recenter_tool"), command=self.open_recenter),
+            "recenter_tool",
+        ).grid(row=0, column=1, sticky="e", padx=(0, 8))
         self.lang_var = tk.StringVar(value=self.lang)
         lang_btn = ttk.Menubutton(bar, text=self.t("language"), direction="right")
         self.lang_menu = tk.Menu(lang_btn, tearoff=0)
@@ -242,7 +249,7 @@ class StitchGUI:
             command=lambda: self.set_language("en"),
         )
         lang_btn["menu"] = self.lang_menu
-        lang_btn.grid(row=0, column=1, sticky="e")
+        lang_btn.grid(row=0, column=2, sticky="e")
         self.lang_btn = self._bind_text(lang_btn, "language")
 
         # Input files
@@ -384,6 +391,13 @@ class StitchGUI:
         self.listbox.delete(0, tk.END)
         self.files.clear()
         self._log(self.t("log_cleared"))
+
+    def open_recenter(self) -> None:
+        """Open the standalone panorama re-centering window."""
+        win = tk.Toplevel(self.root)
+        RecenterApp(win, lang=self.lang)
+        win.transient(self.root)
+        win.grab_set()
 
     def choose_output(self) -> None:
         folder = filedialog.askdirectory(title=self.t("dlg_outdir_title"), initialdir=self.out_var.get())

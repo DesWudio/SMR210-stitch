@@ -14,8 +14,8 @@ python3 -m pip install --target .deps -r requirements.txt
 ```
 
 Dependencies are installed into `.deps/` (ignored by Git, not committed);
-`run.sh` and `run_gui.sh` add it to `PYTHONPATH` automatically. You can also
-create a virtual environment and run `stitch.py` / `gui.py` directly.
+`run.sh`, `run_gui.sh` and `run_recenter.sh` add it to `PYTHONPATH` automatically.
+You can also create a virtual environment and run `stitch.py` / `gui.py` directly.
 
 ## Graphical interface (recommended)
 
@@ -71,6 +71,34 @@ python3 -m venv .venv-new
 | `--tile-rows N` | Rows per processing tile; lower it to reduce memory use |
 | `--no-exif / --no-xmp` | Skip copying EXIF / writing GPano XMP tags |
 | `-q` | Quiet mode |
+
+## Re-centering an existing panorama (PTGui-style)
+
+Sometimes the camera was not pointing directly at the subject, so the subject
+ends up off-centre in the equirectangular image. This is a **separate tool**:
+after converting your dual-fisheye photos, open it whenever you want to move the
+subject to the centre of the panorama. It is equivalent to PTGui's
+**Set Center Point** / **Numerical Transform** — a pure rotation of the viewing
+sphere, so the 360 viewing experience is unchanged, only the image's unwrap
+direction (and initial viewing direction) changes.
+
+```bash
+./run_recenter.sh                       # open the standalone window
+./run_recenter.sh output/photo_eq.JPG   # open with an image loaded
+```
+
+In the window, click the subject in the left preview to make it the new centre,
+or enter **Yaw / Pitch / Roll** numerically (Yaw = horizontal centre offset,
+Pitch = vertical centre offset, Roll = horizon level). The right preview updates
+live; **Save result…** writes the full-resolution panorama with EXIF and GPano
+tags preserved. The same button is also available in the converter's main
+window (**Re-center panorama…**).
+
+Command line:
+
+```bash
+./run_recenter.sh --cli output/photo_eq.JPG --yaw 30 --pitch -5 -o output/photo_centered.JPG
+```
 
 ## Geometry and SM-R210 parameters
 
@@ -129,6 +157,9 @@ gui.py                     GUI entry point
 run_gui.sh                 GUI launcher (with local dependencies)
 stitch.py                  CLI entry point
 run.sh                     CLI launcher (with local dependencies)
+run_recenter.sh            standalone re-center tool launcher (GUI or --cli)
+recenter.py                re-center CLI entry point
+recenter_gui.py            standalone re-center GUI entry point
 validate.py                quality check against camera-generated references
 gear360_stitch/
   calibration.py           SM-R210 calibration and scaling
@@ -136,6 +167,8 @@ gear360_stitch/
   metadata.py              EXIF copy and GPano XMP writing
   cli.py                   argument parsing and batch processing
   gui.py                   desktop UI, worker thread, progress/cancel
+  recenter.py              spherical rotation of equirectangular panoramas
+  recenter_gui.py          standalone re-center window (bilingual)
 Input/                     input directory (empty; add your own images)
 Input/eq/                  optional reference directory for validate.py
 ```
@@ -145,7 +178,8 @@ Input/eq/                  optional reference directory for validate.py
 - Calibrated for **SM-R210 / 5792×2896**. Scaled inputs are handled by scaling
   the parameters by width; other models (e.g. SM-C200 / 7776×3888) need a new
   calibration and cannot reuse these parameters.
-- Output orientation matches the camera. To rotate the panorama, use a regular
-  image rotation tool.
+- Output orientation matches the camera. To change the viewing centre afterwards,
+  use the standalone re-center tool described above (a plain 2D image rotation
+  will *not* do this correctly).
 - Tiled processing keeps peak memory in the hundreds of MB; use
   `--tile-rows 128` to lower it further.

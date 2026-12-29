@@ -12,8 +12,9 @@
 python3 -m pip install --target .deps -r requirements.txt
 ```
 
-依赖装在 `.deps/`（已加入 `.gitignore`，不入库）；`run.sh` / `run_gui.sh` 会自动把它
-加入 `PYTHONPATH`。也可以自己创建虚拟环境后直接运行 `stitch.py` / `gui.py`。
+依赖装在 `.deps/`（已加入 `.gitignore`，不入库）；`run.sh` / `run_gui.sh` /
+`run_recenter.sh` 会自动把它加入 `PYTHONPATH`。也可以自己创建虚拟环境后直接运行
+`stitch.py` / `gui.py`。
 
 ## 图形界面（推荐）
 
@@ -66,6 +67,30 @@ python3 -m venv .venv-new
 | `--tile-rows N` | 分块行数，内存紧张时调小 |
 | `--no-exif / --no-xmp` | 不复制 EXIF / 不写入 GPano XMP 全景标记 |
 | `-q` | 静默模式 |
+
+## 调整全景中心（PTGui 风格，独立功能）
+
+拍摄时相机前方不一定正对主体，转换后的等距圆柱图里主体可能偏离中心。这是一个**独立的工具**：
+先把双鱼眼转换成等距圆柱全景图，之后有需要时再单独打开它，把主体挪到画面正中。
+对应 PTGui 的 **Set Center Point（设置中心点）** / **Numerical Transform（数值变换）**：
+本质上是对观看球面做一次旋转，全景内容不变、360° 环顾效果完全一致，只改变等距圆柱图的
+展开方向和打开时的初始朝向。
+
+```bash
+./run_recenter.sh                       # 打开独立窗口
+./run_recenter.sh output/photo_eq.JPG   # 打开窗口并载入指定全景图
+```
+
+在左侧原图预览上**点击主体**即可把它设为新中心，也可以用 **Yaw / Pitch / Roll**
+数值微调（Yaw = 水平中心偏移，Pitch = 垂直中心偏移，Roll = 水平校正）。右侧实时显示
+调整后的预览，点「保存结果…」输出全分辨率全景图并保留 EXIF 与 GPano 标记。主转换窗口
+工具栏上的「调整全景中心…」按钮也能打开同一个窗口。
+
+命令行方式：
+
+```bash
+./run_recenter.sh --cli output/photo_eq.JPG --yaw 30 --pitch -5 -o output/photo_centered.JPG
+```
 
 ## 几何模型与 SM-R210 参数
 
@@ -120,6 +145,9 @@ gui.py                     GUI 入口
 run_gui.sh                 GUI 启动脚本（带本地依赖）
 stitch.py                  命令行入口
 run.sh                     命令行启动脚本（带本地依赖）
+run_recenter.sh            独立「调整全景中心」启动脚本（GUI 或 --cli）
+recenter.py                调整中心命令行入口
+recenter_gui.py            调整中心独立窗口入口
 validate.py                与参考图对比的质量验证脚本
 gear360_stitch/
   calibration.py           SM-R210 标定参数与缩放
@@ -127,6 +155,8 @@ gear360_stitch/
   metadata.py              EXIF 复制与 GPano XMP 写入
   cli.py                   参数解析与批量处理
   gui.py                   桌面界面、后台线程与进度/取消
+  recenter.py              等距圆柱全景的球面旋转
+  recenter_gui.py          独立「调整全景中心」窗口（中英双语）
 Input/                     输入目录（当前为空，自行放入原始图）
 Input/eq/                  可选的参考图目录，供 validate.py 使用
 ```
@@ -135,5 +165,6 @@ Input/eq/                  可选的参考图目录，供 validate.py 使用
 
 - 本工具针对 **SM-R210 / 5792×2896** 校准。若输入是缩放过的图片，会按宽度自动等比缩放参数；
   若是其它机型（如 SM-C200 / 7776×3888），需要重新标定，不能直接套用。
-- 输出采用与相机一致的朝向；如需旋转 panorama，请用常规图像旋转工具处理。
+- 输出采用与相机一致的朝向；如需把主体移到画面正中，请用上面介绍的独立「调整全景中心」
+  工具（普通 2D 图像旋转无法实现这一效果）。
 - 分块处理使峰值内存保持在百 MB 量级，`--tile-rows 128` 可进一步降低。
